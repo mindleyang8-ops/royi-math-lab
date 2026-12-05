@@ -50,10 +50,10 @@ plot.onpointerdown=e=>{if(e.target.dataset.pt){drag=e.target.dataset.pt;stop();p
 plot.onpointermove=e=>{if(!drag)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(plot.getScreenCTM().inverse()),x=Math.max(-6,Math.min(6,Math.round((p.x-260)/25))),y=Math.max(-4,Math.min(4,Math.round((150-p.y)/25)));if(drag==='A'||drag==='B')v[drag.toLowerCase()]=[x,y];else if(id===0){v.x=Math.max(-5,Math.min(5,x));v.y=y}else if(id===4)v.x=Math.max(0,Math.min(2,x));else if(id===11)v.x=x||Math.sign(v.x);else v.x=Math.max(1.5,Math.min(7,Math.round((p.x-260)/25*2)/2));controls();render()};plot.onpointerup=plot.onpointercancel=()=>drag=null;
 $('#quiz').onsubmit=e=>{e.preventDefault();let a=$('#ans').value.trim().normalize('NFKC').replace('−','-'),ok=a!==''&&Number(a)===Number(lessons[id][7]);$('#feedback').textContent=(ok?'答对了！':'再看一下。')+lessons[id][8];if(ok&&!done.includes(id)){done.push(id);try{localStorage.setItem('royi-geometry-checked',JSON.stringify(done))}catch{}navigation()}};
 const practiceTasks = [
-  ['到两条轴一样远，可以站在哪里？','沿水平线拖动 P，每找到一个位置就按「记录位置」。找齐两处后，把直线移到 x 轴下方再试一次。',-5,5,1,0],
-  ['底边长了一格，内部整点一定增加吗？','拖动底边右端。绿色是内部点，空心圆在边界上。找出两个相邻的底长，让内部整点数都等于 4。',1,7,1,3],
-  ['到原点同样远，有几个位置？','沿 y = 2 移动 P。先观察 OP 最短时 P 在哪里，再记录所有满足 OP = √13 的位置。',-5,5,1,0],
-  ['两个点一起移动，折线何时最短？','D 始终在 C 右侧 2 格。移动 C 观察 AC + BD，再展开辅助线，找出长度和最小的位置。',-4,3,0.25,0]
+  ['到两条轴一样远，可以站在哪里？','沿水平线拖动 P，比较它到两条轴的距离。两段一样长时，点「记录位置」。','把 P 移到 y 轴另一侧的对称位置，两段距离各有什么变化？找齐两处后，点按钮换一条水平线，再试一次。',-5,5,1,0],
+  ['底边长了一格，内部整点一定增加吗？','拖动底边右端，从左往右逐列数绿色的内部点。找到恰好有 4 个时，点「记录位置」。','空心圆落在边界上，数的时候跳过它。把底边加长或缩短一格，看看能不能记录另一个相邻的底长。',1,7,1,3],
+  ['到原点同样远，有几个位置？','沿 y = 2 拖动 P，先观察 OP 在哪里最短，再寻找 OP = √13 的位置。','看图下的 OP²，等于 13 时就点「记录位置」。再把 P 移到 y 轴另一侧，看看能不能找到同样的距离。',-5,5,1,0],
+  ['两个点一起移动，折线何时最短？','拖动 C，让 D 跟着走。留意图下的 AC + BD，试着让这个数尽可能小。','点「展开辅助线」，观察 A′、C、B′。把两段折线拉成一条直线时，点「记录位置」，看看长度和是多少。',-4,3,0.25,0]
 ];
 
 function openPractice(lesson) {
@@ -66,11 +66,11 @@ function openPractice(lesson) {
   const task = practiceTasks[lesson];
   panel.hidden = !task;
   if (!task) return;
-  const [title, instruction, min, max, stepSize, initial] = task;
+  const [title, instruction, hint, min, max, stepSize, initial] = task;
   const axisTask = lesson === 0, lattice = lesson === 1, shortest = lesson === 3;
   const name = lattice ? '底长 b' : shortest ? 'C 的横坐标' : 'P 的横坐标';
   panel.style.cssText = 'margin:1.3rem 0;padding:clamp(14px,3vw,28px);background:white;border:1px solid #cbded3;border-radius:16px';
-  panel.innerHTML = '<h2>'+title+'</h2><p>'+instruction+'</p>'+
+  panel.innerHTML = '<h2>'+title+'</h2><div style="margin:12px 0;padding:12px 16px;background:#eef7f2;border-radius:10px;line-height:1.6"><strong>怎么练</strong><p style="margin:4px 0">'+instruction+'</p><details><summary style="cursor:pointer;color:#11604c">再看一条提示</summary><p style="margin:4px 0">'+hint+'</p></details></div>'+
     '<svg viewBox="0 0 520 300" aria-label="互动练习坐标图" style="display:block;width:100%;max-width:680px;background:#113e34;border-radius:12px;touch-action:none"></svg>'+
     '<p data-read></p><label>'+name+' <input type="range" aria-label="'+name+'" min="'+min+'" max="'+max+'" step="'+stepSize+'"></label> '+
     '<button data-check>记录位置</button> <button data-extra></button> <button data-reset>重新练习</button><p role="status"></p>';
