@@ -51,7 +51,7 @@ plot.onpointermove=e=>{if(!drag)return;let p=new DOMPoint(e.clientX,e.clientY).m
 $('#quiz').onsubmit=e=>{e.preventDefault();let a=$('#ans').value.trim().normalize('NFKC').replace('−','-'),ok=a!==''&&Number(a)===Number(lessons[id][7]);$('#feedback').textContent=(ok?'答对了！':'再看一下。')+lessons[id][8];if(ok&&!done.includes(id)){done.push(id);try{localStorage.setItem('royi-geometry-checked',JSON.stringify(done))}catch{}navigation()}};
 const practiceTasks = [
   ['到两条轴一样远，可以站在哪里？','沿水平线拖动 P，比较它到两条轴的距离。两段一样长时，点「记录位置」。','把 P 移到 y 轴另一侧的对称位置，两段距离各有什么变化？找齐两处后，点按钮换一条水平线，再试一次。',-5,5,1,0],
-  ['底边长了一格，内部整点一定增加吗？','拖动底边右端，从左往右逐列数绿色的内部点。找到恰好有 4 个时，点「记录位置」。','空心圆落在边界上，数的时候跳过它。把底边加长或缩短一格，看看能不能记录另一个相邻的底长。',1,7,1,3],
+  ['底边长了一格，内部整点一定增加吗？','A(0,4)，B 是 x 轴正半轴上的整点。拖动 B，数出 △AOB 内部的整点个数 m（不含边界）。当 m = 3 时，记录 B 的横坐标，找出所有可能的值。','沿每条竖直网格线从下往上数，只数绿色实心点。把 B 向右移一格，留意原来在斜边上的点。内部点数一定会变吗？',1,13,1,2],
   ['到原点同样远，有几个位置？','沿 y = 2 拖动 P，先观察 OP 在哪里最短，再寻找 OP = √13 的位置。','看图下的 OP²，等于 13 时就点「记录位置」。再把 P 移到 y 轴另一侧，看看能不能找到同样的距离。',-5,5,1,0],
   ['两个点一起移动，折线何时最短？','拖动 C，让 D 跟着走。留意图下的 AC + BD，试着让这个数尽可能小。','点「展开辅助线」，观察 A′、C、B′。把两段折线拉成一条直线时，点「记录位置」，看看长度和是多少。',-4,3,0.25,0]
 ];
@@ -68,7 +68,7 @@ function openPractice(lesson) {
   if (!task) return;
   const [title, instruction, hint, min, max, stepSize, initial] = task;
   const axisTask = lesson === 0, lattice = lesson === 1, shortest = lesson === 3;
-  const name = lattice ? '底长 b' : shortest ? 'C 的横坐标' : 'P 的横坐标';
+  const name = lattice ? 'B 的横坐标' : shortest ? 'C 的横坐标' : 'P 的横坐标';
   panel.style.cssText = 'margin:1.3rem 0;padding:clamp(14px,3vw,28px);background:white;border:1px solid #cbded3;border-radius:16px';
   panel.innerHTML = '<h2>'+title+'</h2><div style="margin:12px 0;padding:12px 16px;background:#eef7f2;border-radius:10px;line-height:1.6"><strong>怎么练</strong><p style="margin:4px 0">'+instruction+'</p><details><summary style="cursor:pointer;color:#11604c">再看一条提示</summary><p style="margin:4px 0">'+hint+'</p></details></div>'+
     '<svg viewBox="0 0 520 300" aria-label="互动练习坐标图" style="display:block;width:100%;max-width:680px;background:#113e34;border-radius:12px;touch-action:none"></svg>'+
@@ -77,26 +77,33 @@ function openPractice(lesson) {
   const svg = panel.querySelector('svg'), range = panel.querySelector('input');
   const feedback = panel.querySelector('[role=status]'), extra = panel.querySelector('[data-extra]');
   let x = initial, height = 2, guides = false, captured = false;
+  let interiorCount = 0;
+  if (lattice) svg.setAttribute('viewBox','225 16 412 164');
   const found = new Set();
   extra.hidden = !(axisTask || shortest);
   function draw() {
     let shape = grid(), read = '';
     if (lattice) {
-      shape += poly([[0,0],[0,3],[x,0]],'#d4f49225',lime);
+      shape = '';
+      for (let col=1; col<=max; col++) shape += line([col,0],[col,4],'#547368',1,'3 3')+label([col,0],col,ivory,-4,16);
+      for (let row=1; row<=4; row++) shape += line([0,row],[max,row],'#547368',1,'3 3')+label([0,row],row,ivory,-18,4);
+      shape += line([0,0],[14,0],ivory)+line([0,0],[0,5],ivory)+label([14,0],'x',ivory,4,4)+label([0,5],'y',ivory,-16,4)+label([0,0],'O',ivory,-16,16);
+      shape += poly([[0,0],[0,4],[x,0]],'#d4f49225',lime);
       const counts = [];
       for (let col=0; col<=x; col++) {
         let count=0;
-        for (let row=0; row<=3; row++) {
-          const side = 3*col+x*row;
-          if (side>3*x) continue;
-          const inside = col>0 && row>0 && side<3*x;
+        for (let row=0; row<=4; row++) {
+          const side = 4*col+x*row;
+          if (side>4*x) continue;
+          const inside = col>0 && row>0 && side<4*x;
           if (inside) count++;
           shape += '<circle cx="'+X(col)+'" cy="'+Y(row)+'" r="4" fill="'+(inside?lime:'#113e34')+'" stroke="'+(inside?lime:ivory)+'"/>';
         }
         if (col>0 && col<x) counts.push(count);
       }
-      shape += point([x,0],'b = '+x,mint);
-      read = '底长 '+x+'　内部各列（从左到右）：'+(counts.join('、')||'无')+'　共 '+counts.reduce((a,b)=>a+b,0)+' 个内部点';
+      shape += label([0,4],'A(0,4)',mint,6,-9)+label([x,0],'B',mint,7,-6);
+      interiorCount = counts.reduce((sum,count)=>sum+count,0);
+      read = 'B('+x+', 0)'+'　内部各列（从左到右）：'+(counts.join('、')||'无')+'　内部整点数 m = '+interiorCount;
     } else if (shortest) {
       const A=[0,1], B=[0,3], C=[x,0], D=[x+2,0], mirror=[0,-1], shifted=[-2,3];
       shape += line(A,C,lime)+line(B,D,mint)+line(C,D,ivory,3);
@@ -137,11 +144,11 @@ function openPractice(lesson) {
   svg.onlostpointercapture = svg.onpointercancel = svg.onpointerup = () => {captured=false};
   panel.querySelector('[data-check]').onclick = () => {
     const target = [2,0,3,0][lesson];
-    const correct = lattice ? x===5 || x===6 : shortest ? x===-0.5 : Math.abs(x)===target;
-    if (!correct) {feedback.textContent = lattice?'再逐列数一遍，目标是 4 个内部点。':shortest?'再试试，让 C 落在辅助虚线与横轴的交点。':'这个位置还不满足条件，看看图下的距离。';return}
+    const correct = lattice ? interiorCount===3 : shortest ? x===-0.5 : Math.abs(x)===target;
+    if (!correct) {feedback.textContent = lattice?'再逐列数一遍，目标是 3 个内部整点。':shortest?'再试试，让 C 落在辅助虚线与横轴的交点。':'这个位置还不满足条件，看看图下的距离。';return}
     const duplicate = found.has(x);
     found.add(x);
-    const values = [...found].sort((a,b)=>a-b).map(n=>lattice?'b = '+n:'('+n+', '+(shortest?0:height)+')').join('、');
+    const values = [...found].sort((a,b)=>a-b).map(n=>lattice?'B 的横坐标 '+n:'('+n+', '+(shortest?0:height)+')').join('、');
     feedback.textContent = (shortest?'过关！长度和最小为 √20。':found.size===2?'过关！已找齐两种位置。':duplicate?'这个位置已经记录，试试另一个。':'找到一处了，再找另一处。')+' 已记录：'+values;
   };
   extra.onclick = () => {
