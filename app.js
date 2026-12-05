@@ -43,10 +43,114 @@ function steps(){let items=lessons[id][4];$('#steps').innerHTML=items.map((t,i)=
 function stop(){clearInterval(timer);timer=null;$('#play').textContent='▷ 播放演示'}
 function reset(){stop();step=0;v={a:[-2,-1],b:[2,2],x:2,y:3,k:2,c:1,h:1,j:1,mode:'move'};controls();steps()}
 function navigation(){let l=lessons[id];$('#nav').innerHTML=groups.map((g,j)=>'<h3><b>'+String(24+j)+'</b>'+g+'</h3>'+lessons.map((ll,i)=>ll[0]===j?'<button data-id="'+i+'" class="'+(i===id?'active':'')+'">'+(done.includes(i)?'✓ ':'')+ll[2]+'</button>':'').join('')).join('');$('#count').textContent=done.length+' / '+lessons.length;$('#progress').max=lessons.length;$('#progress').value=done.length}
-function openLesson(n){id=n;const [g,p,t,intro,,note,q]=lessons[id];$('#crumb').textContent='学习空间　/　第 '+(24+g)+' 章　/　'+groups[g];$('#title').textContent=t;$('#ref').textContent='教材 PDF 第 '+p+' 页';$('#intro').textContent=intro;$('#note').textContent=note;$('#q').textContent=q;$('#ans').value='';$('#feedback').textContent='';navigation();reset();$('aside').classList.remove('open');window.scrollTo(0,0)}
+function openLesson(n){id=n;const [g,p,t,intro,,note,q]=lessons[id];$('#crumb').textContent='学习空间　/　第 '+(24+g)+' 章　/　'+groups[g];$('#title').textContent=t;$('#ref').textContent='教材 PDF 第 '+p+' 页';$('#intro').textContent=intro;$('#note').textContent=note;$('#q').textContent=q;$('#ans').value='';$('#feedback').textContent='';navigation();reset();openPractice(n);$('aside').classList.remove('open');window.scrollTo(0,0)}
 $('#nav').onclick=e=>{if(e.target.dataset.id!==undefined)openLesson(+e.target.dataset.id)};$('#catalog').onclick=()=>$('aside').classList.toggle('open');$('#next').onclick=()=>{stop();step=(step+1)%3;steps()};$('#reset').onclick=reset;
 $('#play').onclick=()=>{if(timer){stop();return}let frame=0;step=0;steps();$('#play').textContent='Ⅱ 暂停';timer=setInterval(()=>{frame++;step=Math.min(2,Math.floor(frame/3));if([2,7].includes(id)){v.b=[[2,2],[2,2],[3,2],[3,3],[2,3],[1,3],[1,2],[2,2],[2,2]][frame%9]}else if(id===0){v.x=(frame%7)-3;v.y=frame%4}else if(id===1||id===3){v.h=frame%5-2;v.j=frame%3-1;if(id===3)v.mode=['move','x','y','o'][Math.floor(frame/2)%4]}else if(id===4)v.x=frame%3;else if(id===5||id===6){v.k=[1,2,3,-1,-2,-3][frame%6];if(id===6)v.c=frame%5-2}else if(id===8)v.c=frame%7-3;else if(id===9)v.x=frame%6;else if(id===11){v.x=[1,2,3,4,-4,-3,-2,-1][frame%8]}else v.x=1.5+(frame%8)*.5;controls();steps();if(frame===8)stop()},1050)};
 plot.onpointerdown=e=>{if(e.target.dataset.pt){drag=e.target.dataset.pt;stop();plot.setPointerCapture(e.pointerId)}};
 plot.onpointermove=e=>{if(!drag)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(plot.getScreenCTM().inverse()),x=Math.max(-6,Math.min(6,Math.round((p.x-260)/25))),y=Math.max(-4,Math.min(4,Math.round((150-p.y)/25)));if(drag==='A'||drag==='B')v[drag.toLowerCase()]=[x,y];else if(id===0){v.x=Math.max(-5,Math.min(5,x));v.y=y}else if(id===4)v.x=Math.max(0,Math.min(2,x));else if(id===11)v.x=x||Math.sign(v.x);else v.x=Math.max(1.5,Math.min(7,Math.round((p.x-260)/25*2)/2));controls();render()};plot.onpointerup=plot.onpointercancel=()=>drag=null;
 $('#quiz').onsubmit=e=>{e.preventDefault();let a=$('#ans').value.trim().normalize('NFKC').replace('−','-'),ok=a!==''&&Number(a)===Number(lessons[id][7]);$('#feedback').textContent=(ok?'答对了！':'再看一下。')+lessons[id][8];if(ok&&!done.includes(id)){done.push(id);try{localStorage.setItem('royi-geometry-checked',JSON.stringify(done))}catch{}navigation()}};
+const practiceTasks = [
+  ['到两条轴一样远，可以站在哪里？','沿水平线拖动 P，每找到一个位置就按「记录位置」。找齐两处后，把直线移到 x 轴下方再试一次。',-5,5,1,0],
+  ['底边长了一格，内部整点一定增加吗？','拖动底边右端。绿色是内部点，空心圆在边界上。找出两个相邻的底长，让内部整点数都等于 4。',1,7,1,3],
+  ['到原点同样远，有几个位置？','沿 y = 2 移动 P。先观察 OP 最短时 P 在哪里，再记录所有满足 OP = √13 的位置。',-5,5,1,0],
+  ['两个点一起移动，折线何时最短？','D 始终在 C 右侧 2 格。移动 C 观察 AC + BD，再展开辅助线，找出长度和最小的位置。',-4,3,0.25,0]
+];
+
+function openPractice(lesson) {
+  let panel = document.getElementById('coordinate-practice');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'coordinate-practice';
+    document.querySelector('.columns').after(panel);
+  }
+  const task = practiceTasks[lesson];
+  panel.hidden = !task;
+  if (!task) return;
+  const [title, instruction, min, max, stepSize, initial] = task;
+  const axisTask = lesson === 0, lattice = lesson === 1, shortest = lesson === 3;
+  const name = lattice ? '底长 b' : shortest ? 'C 的横坐标' : 'P 的横坐标';
+  panel.style.cssText = 'margin:1.3rem 0;padding:clamp(14px,3vw,28px);background:white;border:1px solid #cbded3;border-radius:16px';
+  panel.innerHTML = '<h2>'+title+'</h2><p>'+instruction+'</p>'+
+    '<svg viewBox="0 0 520 300" aria-label="互动练习坐标图" style="display:block;width:100%;max-width:680px;background:#113e34;border-radius:12px;touch-action:none"></svg>'+
+    '<p data-read></p><label>'+name+' <input type="range" aria-label="'+name+'" min="'+min+'" max="'+max+'" step="'+stepSize+'"></label> '+
+    '<button data-check>记录位置</button> <button data-extra></button> <button data-reset>重新练习</button><p role="status"></p>';
+  const svg = panel.querySelector('svg'), range = panel.querySelector('input');
+  const feedback = panel.querySelector('[role=status]'), extra = panel.querySelector('[data-extra]');
+  let x = initial, height = 2, guides = false, captured = false;
+  const found = new Set();
+  extra.hidden = !(axisTask || shortest);
+  function draw() {
+    let shape = grid(), read = '';
+    if (lattice) {
+      shape += poly([[0,0],[0,3],[x,0]],'#d4f49225',lime);
+      const counts = [];
+      for (let col=0; col<=x; col++) {
+        let count=0;
+        for (let row=0; row<=3; row++) {
+          const side = 3*col+x*row;
+          if (side>3*x) continue;
+          const inside = col>0 && row>0 && side<3*x;
+          if (inside) count++;
+          shape += '<circle cx="'+X(col)+'" cy="'+Y(row)+'" r="4" fill="'+(inside?lime:'#113e34')+'" stroke="'+(inside?lime:ivory)+'"/>';
+        }
+        if (col>0 && col<x) counts.push(count);
+      }
+      shape += point([x,0],'b = '+x,mint);
+      read = '底长 '+x+'　内部各列（从左到右）：'+(counts.join('、')||'无')+'　共 '+counts.reduce((a,b)=>a+b,0)+' 个内部点';
+    } else if (shortest) {
+      const A=[0,1], B=[0,3], C=[x,0], D=[x+2,0], mirror=[0,-1], shifted=[-2,3];
+      shape += line(A,C,lime)+line(B,D,mint)+line(C,D,ivory,3);
+      if (guides) shape += line(mirror,shifted,ivory,2,'5 4')+line(mirror,C,lime,2,'4 3')+line(C,shifted,mint,2,'4 3')+point(mirror,'A′',ivory)+point(shifted,'B′',ivory);
+      shape += point(A,'A',lime)+point(B,'B',mint)+point(C,'C',lime,null,-12,23)+point(D,'D',mint,null,6,23);
+      read = 'C('+x+', 0)　D('+(x+2)+', 0)　AC + BD ≈ '+(Math.hypot(x,1)+Math.hypot(x+2,3)).toFixed(3);
+      if (guides) read += '。B 左移得到 B′，A 翻折得到 A′。当 A′、C、B′ 共线时，两段相加最短。';
+      extra.textContent = guides?'收起辅助线':'展开辅助线';
+    } else {
+      const P=[x,height];
+      shape += line([-6,height],[6,height],'#85a99b',1,'5 4');
+      if (axisTask) {
+        shape += line(P,[x,0],lime,3)+line(P,[0,height],mint,3);
+        read = '到 x 轴：'+Math.abs(height)+'　到 y 轴：'+Math.abs(x);
+        extra.textContent = height===2?'换到 y = −2':'换到 y = 2';
+      } else {
+        shape += line([0,0],P,lime,3);
+        read = 'OP² = '+x+'² + 2² = '+(x*x+4)+'　OP '+(x===0?'= 2':'≈ '+Math.hypot(x,2).toFixed(2));
+        if(x<0) read=read.replace(x+'²','('+x+')²');
+      }
+      shape += point(P,'P '+coord(P),lime);
+    }
+    range.value = x;
+    svg.innerHTML = shape;
+    panel.querySelector('[data-read]').textContent = read;
+  }
+  function move(value) {
+    x = Math.min(max,Math.max(min,Math.round(value/stepSize)*stepSize));
+    draw();
+  }
+  range.oninput = () => move(+range.value);
+  const pointerMove = e => {
+    const local = new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    move((local.x-260)/25);
+  };
+  svg.onpointerdown = e => {captured=true;svg.setPointerCapture(e.pointerId);pointerMove(e)};
+  svg.onpointermove = e => {if(captured) pointerMove(e)};
+  svg.onlostpointercapture = svg.onpointercancel = svg.onpointerup = () => {captured=false};
+  panel.querySelector('[data-check]').onclick = () => {
+    const target = [2,0,3,0][lesson];
+    const correct = lattice ? x===5 || x===6 : shortest ? x===-0.5 : Math.abs(x)===target;
+    if (!correct) {feedback.textContent = lattice?'再逐列数一遍，目标是 4 个内部点。':shortest?'再试试，让 C 落在辅助虚线与横轴的交点。':'这个位置还不满足条件，看看图下的距离。';return}
+    const duplicate = found.has(x);
+    found.add(x);
+    const values = [...found].sort((a,b)=>a-b).map(n=>lattice?'b = '+n:'('+n+', '+(shortest?0:height)+')').join('、');
+    feedback.textContent = (shortest?'过关！长度和最小为 √20。':found.size===2?'过关！已找齐两种位置。':duplicate?'这个位置已经记录，试试另一个。':'找到一处了，再找另一处。')+' 已记录：'+values;
+  };
+  extra.onclick = () => {
+    if (shortest) guides=!guides;
+    if (axisTask) {height=-height;found.clear();x=initial;feedback.textContent='请重新找齐这条线上的两个位置。'}
+    draw();
+  };
+  panel.querySelector('[data-reset]').onclick = () => openPractice(lesson);
+  draw();
+}
+
 openLesson(2);
